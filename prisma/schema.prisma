@@ -16,3 +16,21 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
+
+enum RoomStatus {
+  vacant
+  occupied
+  occupied_warn
+}
+
+model Room {
+  id        String      @id @default(cuid())
+  floor     Int
+  label     String
+  status    RoomStatus @default(vacant)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([floor, label])
+  @@index([floor])
+}

@@ -1,4 +1,5 @@
 {
+  "include": ["src/**/*.ts", "prisma/**/*.ts", "test/**/*.ts"],
   "compilerOptions": {
     "module": "nodenext",
     "moduleResolution": "nodenext",
@@ -14,6 +15,9 @@
     "sourceMap": true,
     "outDir": "./dist",
     "baseUrl": "./",
+    "paths": {
+      "@prisma/client": ["./node_modules/.prisma/client/index"]
+    },
     "incremental": true,
     "skipLibCheck": true,
     "strictNullChecks": true,
