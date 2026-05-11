@@ -23,14 +23,126 @@ enum RoomStatus {
   occupied_warn
 }
 
+enum RentCycle {
+  daily
+  monthly
+}
+
+enum TitleTh {
+  นาย
+  นางสาว
+  นาง
+}
+
+enum VehicleType {
+  car
+  motorcycle
+}
+
+model Building {
+  id        String   @id
+  code      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rooms Room[]
+}
+
 model Room {
   id        String      @id @default(cuid())
+  buildingId String     @default("b1")
+  building   Building   @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
   floor     Int
   label     String
   status    RoomStatus @default(vacant)
+
+  rentCycle RentCycle   @default(monthly)
+  priceBaht Int         @default(0)
+
+  rentals   Rental[]
+
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  @@unique([floor, label])
-  @@index([floor])
+  @@unique([buildingId, floor, label])
+  @@index([buildingId, floor])
+}
+
+model Renter {
+  id                  String   @id @default(cuid())
+  title               TitleTh
+  firstName           String
+  lastName            String
+  nickname            String?
+  phone               String
+  nationalId          String
+  birthDay            Int
+  birthMonth          Int
+  birthYear           Int
+  nationality         String   @default("ไม่ระบุ")
+
+  addressLine         String
+  subdistrict         String
+  district            String
+  province            String
+  postalCode          String
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  documents           RenterDocument[]
+  rentals             Rental[]
+}
+
+model RenterDocument {
+  id        String   @id @default(cuid())
+  renterId  String
+  renter    Renter   @relation(fields: [renterId], references: [id], onDelete: Cascade)
+  filePath  String
+  createdAt DateTime @default(now())
+}
+
+model Rental {
+  id        String   @id @default(cuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  renterId  String
+  renter    Renter   @relation(fields: [renterId], references: [id], onDelete: Cascade)
+
+  startedAt DateTime @default(now())
+  endedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vehicles  Vehicle[]
+
+  @@index([roomId, endedAt])
+  @@index([renterId, endedAt])
+}
+
+model Vehicle {
+  id            String      @id @default(cuid())
+  rentalId      String
+  rental        Rental      @relation(fields: [rentalId], references: [id], onDelete: Cascade)
+  type          VehicleType
+  plateNumber   String
+  details       String?
+  stickerNumber String?
+  remoteCode    String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  photos        VehiclePhoto[]
+}
+
+model VehiclePhoto {
+  id        String   @id @default(cuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  filePath  String
+  createdAt DateTime @default(now())
 }
