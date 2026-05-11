@@ -58,3 +58,6 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 # SQLite databases (paths are relative to prisma/)
 /prisma/*.db
 /prisma/*.db-journal
+
+# User-uploaded images (renter documents, vehicle photos — see rooms.service / `/_files/`)
+/uploads/
