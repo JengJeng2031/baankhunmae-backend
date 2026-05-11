@@ -16,4 +16,4 @@ ENV NODE_ENV=production
 EXPOSE 3001
 
 # Migrate then start — fresh DB applies migrations automatically
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+CMD ["sh", "-c", "npm run db:migrate:deploy && node dist/main.js"]

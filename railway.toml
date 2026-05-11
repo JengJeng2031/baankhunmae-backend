@@ -7,6 +7,32 @@
 # (`Postgres.DATABASE_URL` → `DATABASE_URL`) ครั้งเดียว ไม่ต้องพิมพ์ connection string เอง
 #
 # -----------------------------------------------------------------------------
+# Backend `DATABASE_URL` on Railway (IMPORTANT)
+# -----------------------------------------------------------------------------
+# For **deploy / preDeploy / runtime**, the **backend** service should use the **PRIVATE**
+# Postgres URL (internal DNS), via variable reference:
+#   DATABASE_URL = ${{Postgres.DATABASE_URL}}
+# Use the Postgres **plugin/service name** exactly as Railway shows when you pick references.
+#
+# Do **not** set the backend deploy DATABASE_URL to DATABASE_PUBLIC_URL just to fix
+# laptop issues—that URL is only for reaching the DB **from outside** Railway (often
+# needs `?sslmode=require` on the public host). Inside Railway, the private URL is correct.
+#
+# If deploy still fails after editing variables: Redeploy **both** Postgres (if you
+# toggled networking) and the backend; check deploy logs for the **first** Prisma error.
+#
+# -----------------------------------------------------------------------------
+# P1012 deploy: "URL must start with postgresql:// or postgres://"
+# -----------------------------------------------------------------------------
+# `DATABASE_URL` is empty, wrong name, or the value is not a raw connection string.
+# Fix in **Backend** service → Variables:
+#   - Add `DATABASE_URL` via **Variable Reference** → pick your **Postgres** service →
+#     `DATABASE_URL` (not a custom name unless it holds the full URL).
+#   - Service name in `${{ ... }}` must match the Postgres plugin name (e.g. Postgres).
+#   - Do not paste `DATABASE_URL=postgresql://...` as the value (only the URL after =).
+#   - No leading/trailing spaces; no quotes stored inside the value unless part of password.
+#
+# -----------------------------------------------------------------------------
 # P3009 / "failed migrations" / baseline `20260210120000_postgres_baseline`
 # -----------------------------------------------------------------------------
 # Deploy runs `prisma migrate deploy`. If that migration failed once, Prisma blocks
