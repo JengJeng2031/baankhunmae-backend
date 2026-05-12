@@ -50,6 +50,10 @@ describe('AppController (e2e)', () => {
       .expect(401);
   });
 
+  it('GET /rooms/floors requires authentication', () => {
+    return request(app.getHttpServer()).get('/rooms/floors').expect(401);
+  });
+
   afterEach(async () => {
     await app.close();
   });

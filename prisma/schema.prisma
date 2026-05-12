@@ -146,3 +146,18 @@ model VehiclePhoto {
   filePath  String
   createdAt DateTime @default(now())
 }
+
+/// บันทึกกิจกรรมสำคัญ — ไม่เก็บ payload ที่มีข้อมูลส่วนบุคคล (ชื่อ เลขบัตร ที่อยู่)
+model AuditLog {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  action      String
+  actorUserId String?
+  actorEmail  String?
+  entityType  String?
+  entityId    String?
+  summaryTh   String
+  meta        Json?
+
+  @@index([createdAt(sort: Desc)])
+}
