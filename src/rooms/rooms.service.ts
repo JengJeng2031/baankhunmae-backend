@@ -17,6 +17,9 @@ type PrismaTransactionClient = Parameters<
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateRoomDto } from './dto/update-room.dto';
 import { CreateRentalDto } from './dto/createRental.dto';
+import { CreateRoomInventoryItemDto } from './dto/create-room-inventory-item.dto';
+import { UpdateLeaseMetersDto } from './dto/update-lease-meters.dto';
+import { UpdateRoomInventoryItemDto } from './dto/update-room-inventory-item.dto';
 import {
   RentalVehicleUpsertDto,
   UpdateRenterDto,
@@ -41,6 +44,29 @@ export type FloorPlanSectionDto = {
 
 /** สูงสุดผู้เข้าพักพร้อมกันต่อห้อง (ผู้เช่า = 1 Rental) */
 const MAX_ACTIVE_RENTALS_PER_ROOM = 2;
+
+const LEASE_TERM_MONTHS = [6, 12, 24] as const;
+
+function parseRentalStartedAt(raw?: string): Date {
+  if (!raw?.trim()) return new Date();
+  const s = raw.trim();
+  const d = new Date(`${s}T12:00:00.000Z`);
+  if (Number.isNaN(d.getTime())) {
+    throw new BadRequestException('วันที่เข้าพักไม่ถูกต้อง');
+  }
+  return d;
+}
+
+/** วันสิ้นสุดสัญญาโดยประมาณ (เริ่ม + N เดือน ปฏิทิน UTC) — ใช้สำหรับแสดงผล / PDF ในอนาคต */
+function leaseExpectedEndAtIso(startedAt: Date, leaseTermMonths: number): string {
+  const d = new Date(startedAt.getTime());
+  const day = d.getUTCDate();
+  d.setUTCMonth(d.getUTCMonth() + leaseTermMonths);
+  if (d.getUTCDate() !== day) {
+    d.setUTCDate(0);
+  }
+  return d.toISOString();
+}
 
 @Injectable()
 export class RoomsService {
@@ -106,6 +132,7 @@ export class RoomsService {
       where: { id },
       include: {
         building: true,
+        inventoryItems: { orderBy: { createdAt: 'asc' } },
       },
     });
     if (!room) {
@@ -135,6 +162,27 @@ export class RoomsService {
         type: v.type,
         plateNumber: v.plateNumber,
       })),
+      waterMeterOnMoveIn: activeRental.waterMeterOnMoveIn,
+      electricMeterOnMoveIn: activeRental.electricMeterOnMoveIn,
+      leaseDocuments: {
+        invoice: activeRental.leaseInvoiceFilePath
+          ? this.uploadsPublicHref(activeRental.leaseInvoiceFilePath)
+          : null,
+        moveInReceipt: activeRental.leaseMoveInReceiptFilePath
+          ? this.uploadsPublicHref(activeRental.leaseMoveInReceiptFilePath)
+          : null,
+        depositReceipt: activeRental.leaseDepositReceiptFilePath
+          ? this.uploadsPublicHref(activeRental.leaseDepositReceiptFilePath)
+          : null,
+        paymentReceipt: activeRental.leasePaymentReceiptFilePath
+          ? this.uploadsPublicHref(activeRental.leasePaymentReceiptFilePath)
+          : null,
+      },
+      leaseTermMonths: activeRental.leaseTermMonths,
+      leaseExpectedEndAt: leaseExpectedEndAtIso(
+        activeRental.startedAt,
+        activeRental.leaseTermMonths,
+      ),
     }));
 
     const primary = activeRentalsPayload[0] ?? null;
@@ -151,6 +199,12 @@ export class RoomsService {
       status: room.status,
       rentCycle: room.rentCycle,
       priceBaht: room.priceBaht,
+      inventoryItems: room.inventoryItems.map((it) => ({
+        id: it.id,
+        name: it.name,
+        quantity: it.quantity,
+        note: it.note,
+      })),
       activeRentals: activeRentalsPayload,
       /** @deprecated use activeRentals — kept for older clients */
       activeRental: primary,
@@ -219,7 +273,185 @@ export class RoomsService {
           path: this.uploadsPublicHref(p.filePath),
         })),
       })),
+      waterMeterOnMoveIn: rental.waterMeterOnMoveIn,
+      electricMeterOnMoveIn: rental.electricMeterOnMoveIn,
+      leaseDocuments: {
+        invoice: rental.leaseInvoiceFilePath
+          ? this.uploadsPublicHref(rental.leaseInvoiceFilePath)
+          : null,
+        moveInReceipt: rental.leaseMoveInReceiptFilePath
+          ? this.uploadsPublicHref(rental.leaseMoveInReceiptFilePath)
+          : null,
+        depositReceipt: rental.leaseDepositReceiptFilePath
+          ? this.uploadsPublicHref(rental.leaseDepositReceiptFilePath)
+          : null,
+        paymentReceipt: rental.leasePaymentReceiptFilePath
+          ? this.uploadsPublicHref(rental.leasePaymentReceiptFilePath)
+          : null,
+      },
+      leaseTermMonths: rental.leaseTermMonths,
+      leaseExpectedEndAt: leaseExpectedEndAtIso(
+        rental.startedAt,
+        rental.leaseTermMonths,
+      ),
     };
+  }
+
+  async updateLeaseMeters(
+    roomId: string,
+    rentalId: string,
+    dto: UpdateLeaseMetersDto,
+  ) {
+    const rental = await this.prisma.rental.findFirst({
+      where: { id: rentalId, roomId, endedAt: null },
+    });
+    if (!rental) {
+      throw new NotFoundException('Rental not found');
+    }
+
+    const data: {
+      waterMeterOnMoveIn?: number;
+      electricMeterOnMoveIn?: number;
+    } = {};
+    if (dto.waterMeterOnMoveIn !== undefined) {
+      data.waterMeterOnMoveIn = dto.waterMeterOnMoveIn;
+    }
+    if (dto.electricMeterOnMoveIn !== undefined) {
+      data.electricMeterOnMoveIn = dto.electricMeterOnMoveIn;
+    }
+    if (Object.keys(data).length === 0) {
+      return { ok: true };
+    }
+
+    await this.prisma.rental.update({
+      where: { id: rentalId },
+      data,
+    });
+    return { ok: true };
+  }
+
+  async uploadLeaseDocuments(
+    roomId: string,
+    rentalId: string,
+    files: {
+      invoice?: Express.Multer.File[];
+      moveInReceipt?: Express.Multer.File[];
+      depositReceipt?: Express.Multer.File[];
+      paymentReceipt?: Express.Multer.File[];
+    },
+  ) {
+    const rental = await this.prisma.rental.findFirst({
+      where: { id: rentalId, roomId, endedAt: null },
+    });
+    if (!rental) {
+      throw new NotFoundException('Rental not found');
+    }
+
+    const dir = path.join('uploads', 'rentals', rentalId, 'lease');
+    const data: {
+      leaseInvoiceFilePath?: string;
+      leaseMoveInReceiptFilePath?: string;
+      leaseDepositReceiptFilePath?: string;
+      leasePaymentReceiptFilePath?: string;
+    } = {};
+
+    const specs = [
+      {
+        incoming: files.invoice?.[0],
+        field: 'leaseInvoiceFilePath' as const,
+      },
+      {
+        incoming: files.moveInReceipt?.[0],
+        field: 'leaseMoveInReceiptFilePath' as const,
+      },
+      {
+        incoming: files.depositReceipt?.[0],
+        field: 'leaseDepositReceiptFilePath' as const,
+      },
+      {
+        incoming: files.paymentReceipt?.[0],
+        field: 'leasePaymentReceiptFilePath' as const,
+      },
+    ];
+
+    for (const { incoming, field } of specs) {
+      if (!incoming) continue;
+      const stored = await this.saveUploads([incoming], dir);
+      if (stored[0]) {
+        data[field] = stored[0];
+      }
+    }
+
+    if (Object.keys(data).length === 0) {
+      return { ok: true, updated: 0 };
+    }
+
+    await this.prisma.rental.update({
+      where: { id: rentalId },
+      data,
+    });
+
+    return { ok: true, updated: Object.keys(data).length };
+  }
+
+  async createInventoryItem(roomId: string, dto: CreateRoomInventoryItemDto) {
+    await this.ensureRoom(roomId);
+    return this.prisma.roomInventoryItem.create({
+      data: {
+        roomId,
+        name: dto.name.trim(),
+        quantity: dto.quantity ?? 1,
+        note: dto.note?.trim() ? dto.note.trim() : null,
+      },
+    });
+  }
+
+  async updateInventoryItem(
+    roomId: string,
+    itemId: string,
+    dto: UpdateRoomInventoryItemDto,
+  ) {
+    const item = await this.prisma.roomInventoryItem.findFirst({
+      where: { id: itemId, roomId },
+    });
+    if (!item) {
+      throw new NotFoundException('Inventory item not found');
+    }
+
+    const data: {
+      name?: string;
+      quantity?: number;
+      note?: string | null;
+    } = {};
+    if (dto.name !== undefined) {
+      data.name = dto.name.trim();
+    }
+    if (dto.quantity !== undefined) {
+      data.quantity = dto.quantity;
+    }
+    if (dto.note !== undefined) {
+      data.note = dto.note.trim() === '' ? null : dto.note.trim();
+    }
+
+    if (Object.keys(data).length === 0) {
+      return item;
+    }
+
+    return this.prisma.roomInventoryItem.update({
+      where: { id: itemId },
+      data,
+    });
+  }
+
+  async deleteInventoryItem(roomId: string, itemId: string) {
+    const item = await this.prisma.roomInventoryItem.findFirst({
+      where: { id: itemId, roomId },
+    });
+    if (!item) {
+      throw new NotFoundException('Inventory item not found');
+    }
+    await this.prisma.roomInventoryItem.delete({ where: { id: itemId } });
+    return { ok: true };
   }
 
   async updateRenterForRental(
@@ -461,10 +693,19 @@ export class RoomsService {
       },
     });
 
+    const startedAt = parseRentalStartedAt(dto.startedAt);
+    const leaseTermMonths =
+      dto.leaseTermMonths !== undefined &&
+      (LEASE_TERM_MONTHS as readonly number[]).includes(dto.leaseTermMonths)
+        ? dto.leaseTermMonths
+        : 12;
+
     const rental = await this.prisma.rental.create({
       data: {
         roomId: room.id,
         renterId: renter.id,
+        startedAt,
+        leaseTermMonths,
       },
     });
 

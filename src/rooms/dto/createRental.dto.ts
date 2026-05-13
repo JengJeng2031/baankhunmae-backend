@@ -1,6 +1,7 @@
 import {
   Allow,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -115,5 +116,26 @@ export class CreateRentalDto {
   @IsOptional()
   @IsString()
   vehiclesJson?: string;
+
+  /** วันเริ่มเข้าพัก (ค.ศ.) รูปแบบ YYYY-MM-DD — ถ้าไม่ส่งใช้เวลาปัจจุบัน */
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === undefined || value === null || String(value).trim() === ''
+      ? undefined
+      : String(value).trim(),
+  )
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  startedAt?: string;
+
+  /** ระยะสัญญาเช่า (เดือน) */
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (value === undefined || value === null || String(value).trim() === '')
+      return undefined;
+    return toInt(value);
+  })
+  @IsInt()
+  @IsIn([6, 12, 24])
+  leaseTermMonths?: number;
 }
 

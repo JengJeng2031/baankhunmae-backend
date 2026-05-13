@@ -62,12 +62,29 @@ model Room {
   priceBaht Int         @default(0)
 
   rentals   Rental[]
+  inventoryItems RoomInventoryItem[]
 
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
   @@unique([buildingId, floor, label])
   @@index([buildingId, floor])
+}
+
+/// ทรัพย์สินภายในห้อง (รายการครุภัณฑ์ / ของที่ให้ไว้กับห้อง)
+model RoomInventoryItem {
+  id        String   @id @default(cuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  name      String
+  quantity  Int      @default(1)
+  note      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([roomId])
 }
 
 model Renter {
@@ -113,6 +130,19 @@ model Rental {
 
   startedAt DateTime @default(now())
   endedAt   DateTime?
+
+  /// ระยะสัญญาเช่า (เดือน) — ใช้สำหรับสรุปและอนาคตสร้าง PDF สัญญา
+  leaseTermMonths Int @default(12)
+
+  /// เลขมิเตอร์น้ำ ณ วันเข้าอยู่ (ผู้เข้าพักปัจจุบัน) — รองรับทศนิยม
+  waterMeterOnMoveIn    Float?
+  /// เลขมิเตอร์ไฟฟ้า ณ วันเข้าอยู่ — รองรับทศนิยม
+  electricMeterOnMoveIn Float?
+
+  leaseInvoiceFilePath          String?
+  leaseMoveInReceiptFilePath    String?
+  leaseDepositReceiptFilePath   String?
+  leasePaymentReceiptFilePath   String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
