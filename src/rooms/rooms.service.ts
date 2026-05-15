@@ -156,6 +156,12 @@ export class RoomsService {
         lastName: activeRental.renter.lastName,
         nickname: activeRental.renter.nickname,
         phone: activeRental.renter.phone,
+        nationalId: activeRental.renter.nationalId,
+        addressLine: activeRental.renter.addressLine,
+        subdistrict: activeRental.renter.subdistrict,
+        district: activeRental.renter.district,
+        province: activeRental.renter.province,
+        postalCode: activeRental.renter.postalCode,
       },
       vehicles: activeRental.vehicles.map((v) => ({
         id: v.id,
