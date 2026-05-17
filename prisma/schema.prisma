@@ -12,6 +12,8 @@ datasource db {
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
+  /// ชื่อที่แสดงในระบบ (ผู้ดูแล / เจ้าหน้าที่)
+  displayName  String   @default("")
   passwordHash String
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt

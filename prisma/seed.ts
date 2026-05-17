@@ -53,8 +53,8 @@ async function main() {
   const passwordHash = await bcrypt.hash(password, 10);
   await prisma.user.upsert({
     where: { email },
-    update: { passwordHash },
-    create: { email, passwordHash },
+    update: { passwordHash, displayName: 'ผู้ดูแลระบบ' },
+    create: { email, passwordHash, displayName: 'ผู้ดูแลระบบ' },
   });
   console.log(`Seeded user: ${email}`);
 
