@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { leaseExpectedEndAt } from './lease-end';
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class ReportsService {
@@ -50,5 +53,94 @@ export class ReportsService {
       totalRenters,
       buildings: buildingRows,
     };
+  }
+
+  /** ห้องที่ admin ตั้งสถานะต้องติดตาม — ไม่มีข้อมูลส่วนบุคคลเต็ม */
+  async followUpRooms() {
+    const rooms = await this.prisma.room.findMany({
+      where: { status: 'occupied_warn' },
+      include: {
+        building: { select: { id: true, code: true, name: true } },
+        rentals: {
+          where: { endedAt: null },
+          orderBy: { startedAt: 'asc' },
+          include: {
+            renter: {
+              select: {
+                title: true,
+                firstName: true,
+                lastName: true,
+                phone: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ buildingId: 'asc' }, { label: 'asc' }],
+    });
+
+    return rooms.map((room) => ({
+      id: room.id,
+      label: room.label,
+      building: room.building,
+      activeCount: room.rentals.length,
+      occupants: room.rentals.map((r) => ({
+        rentalId: r.id,
+        phone: r.renter.phone,
+        displayName: `${r.renter.title}${r.renter.firstName} ${r.renter.lastName}`,
+      })),
+    }));
+  }
+
+  /** สัญญาที่ใกล้หมดอายุหรือเลยกำหนดแล้ว (ยังไม่ปิดสัญญา) */
+  async expiringLeases(withinDays = 60) {
+    const rentals = await this.prisma.rental.findMany({
+      where: { endedAt: null },
+      include: {
+        room: {
+          include: {
+            building: { select: { id: true, name: true, code: true } },
+          },
+        },
+        renter: {
+          select: {
+            title: true,
+            firstName: true,
+            lastName: true,
+            phone: true,
+          },
+        },
+      },
+      orderBy: { startedAt: 'asc' },
+    });
+
+    const now = new Date();
+    const horizon = new Date(now.getTime() + withinDays * MS_PER_DAY);
+
+    const rows = rentals
+      .map((r) => {
+        const expectedEnd = leaseExpectedEndAt(r.startedAt, r.leaseTermMonths);
+        const daysLeft = Math.ceil(
+          (expectedEnd.getTime() - now.getTime()) / MS_PER_DAY,
+        );
+        return {
+          rentalId: r.id,
+          roomId: r.roomId,
+          roomLabel: r.room.label,
+          building: r.room.building,
+          leaseTermMonths: r.leaseTermMonths,
+          startedAt: r.startedAt,
+          expectedEndAt: expectedEnd.toISOString(),
+          daysLeft,
+          phone: r.renter.phone,
+          displayName: `${r.renter.title}${r.renter.firstName} ${r.renter.lastName}`,
+        };
+      })
+      .filter(
+        (row) => new Date(row.expectedEndAt).getTime() <= horizon.getTime(),
+      )
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+
+    return { withinDays, items: rows };
   }
 }

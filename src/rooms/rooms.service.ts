@@ -193,6 +193,21 @@ export class RoomsService {
 
     const primary = activeRentalsPayload[0] ?? null;
 
+    const endedRentals = await this.prisma.rental.findMany({
+      where: { roomId: room.id, endedAt: { not: null } },
+      orderBy: { endedAt: 'desc' },
+      take: 20,
+      include: {
+        renter: {
+          select: {
+            title: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+
     return {
       id: room.id,
       building: {
@@ -212,6 +227,16 @@ export class RoomsService {
         note: it.note,
       })),
       activeRentals: activeRentalsPayload,
+      endedRentals: endedRentals.map((r) => ({
+        id: r.id,
+        startedAt: r.startedAt,
+        endedAt: r.endedAt,
+        renter: {
+          title: r.renter.title,
+          firstName: r.renter.firstName,
+          lastName: r.renter.lastName,
+        },
+      })),
       /** @deprecated use activeRentals — kept for older clients */
       activeRental: primary,
     };
@@ -632,29 +657,65 @@ export class RoomsService {
   }
 
   private async syncRoomOccupancy(roomId: string) {
+    const room = await this.prisma.room.findUnique({
+      where: { id: roomId },
+      select: { status: true },
+    });
+    if (!room) return;
+
     const active = await this.prisma.rental.count({
       where: { roomId, endedAt: null },
     });
+
+    let nextStatus: RoomStatus;
+    if (active === 0) {
+      nextStatus = 'vacant';
+    } else if (room.status === 'occupied_warn') {
+      nextStatus = 'occupied_warn';
+    } else {
+      nextStatus = 'occupied';
+    }
+
     await this.prisma.room.update({
       where: { id: roomId },
-      data: {
-        status: active > 0 ? 'occupied' : 'vacant',
-      },
+      data: { status: nextStatus },
     });
   }
 
   async updateRoom(id: string, dto: UpdateRoomDto) {
     await this.ensureRoom(id);
+
+    if (dto.status !== undefined) {
+      const active = await this.prisma.rental.count({
+        where: { roomId: id, endedAt: null },
+      });
+      if (dto.status === 'vacant' && active > 0) {
+        throw new BadRequestException(
+          'ห้องยังมีผู้เข้าพัก — ปิดสัญญาก่อนจึงจะตั้งเป็นห้องว่างได้',
+        );
+      }
+      if (
+        (dto.status === 'occupied' || dto.status === 'occupied_warn') &&
+        active === 0
+      ) {
+        throw new BadRequestException(
+          'ห้องว่าง — ตั้งสถานะมีผู้เข้าพักหรือต้องติดตามไม่ได้',
+        );
+      }
+    }
+
     const updated = await this.prisma.room.update({
       where: { id },
       data: {
         rentCycle: dto.rentCycle,
         priceBaht: dto.priceBaht,
+        status: dto.status,
       },
       select: {
         id: true,
         rentCycle: true,
         priceBaht: true,
+        status: true,
       },
     });
     return updated;

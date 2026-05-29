@@ -240,14 +240,17 @@ export class RoomsController {
     @Req() req: Request,
   ) {
     const updated = await this.rooms.updateRoom(id, body);
+    const statusNote =
+      body.status !== undefined ? ` สถานะ=${updated.status}` : '';
     await this.audit.record(req.user, {
       action: 'ROOM_UPDATE',
       entityType: 'Room',
       entityId: id,
-      summaryTh: `แก้ไขค่าเช่า / รอบชำระ (รหัสห้องระบบ: ${id.slice(0, 10)}…)`,
+      summaryTh: `แก้ไขข้อมูลห้อง${statusNote} (รหัสห้องระบบ: ${id.slice(0, 10)}…)`,
       meta: {
         rentCycle: updated.rentCycle,
         priceBaht: updated.priceBaht,
+        status: updated.status,
       },
     });
     return updated;
