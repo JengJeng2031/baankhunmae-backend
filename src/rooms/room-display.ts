@@ -1,14 +1,33 @@
 /** เลขที่อยู่รวม (ทุกห้องใช้ 261) — แยกห้องด้วย (อาคารX/ห้องY) */
 export const ROOM_ADDRESS_PREFIX = '261';
 
+export const BUILDING1_DAILY_ROOM_COUNT = 4;
+
 export type RoomBuildingRef = { id: string; code: string };
+
+export function roomDisplaySuffixFromLabel(
+  buildingId: string,
+  label: string,
+): number | null {
+  const roomNo = roomNumberInBuildingFromLabel(buildingId, label);
+  if (roomNo == null) return null;
+  if (buildingId === 'b1') {
+    if (roomNo <= BUILDING1_DAILY_ROOM_COUNT) return null;
+    if (roomNo <= 10) return roomNo - 1;
+  }
+  if (buildingId === 'b2' && roomNo >= 1 && roomNo <= 10) {
+    return roomNo + 9;
+  }
+  return null;
+}
 
 export function buildingRoomNumberFromSuffix(
   buildingId: string,
   suffix: number,
 ): number | null {
-  if (buildingId === 'b1' && suffix >= 0 && suffix <= 9) return suffix + 1;
+  if (buildingId === 'b1' && suffix >= 4 && suffix <= 9) return suffix + 1;
   if (buildingId === 'b2' && suffix >= 10 && suffix <= 19) return suffix - 9;
+  if (buildingId === 'b1' && suffix >= 0 && suffix <= 3) return suffix + 1;
   return null;
 }
 
@@ -57,7 +76,6 @@ export function roomNumberInBuildingFromLabel(
   return legacyRoomNumberInBuilding(buildingId, trimmed);
 }
 
-/** เรียง label ตามเลขห้องในอาคาร (1…10) ไม่ใช่เรียงสตริง (1, 10, 2, …) */
 export function compareRoomLabels(
   buildingId: string,
   labelA: string,
@@ -78,6 +96,10 @@ export function formatRoomAddressDisplay(
   const code = building.code.trim() || 'อาคาร';
   const roomNo = roomNumberInBuildingFromLabel(building.id, label);
   if (roomNo != null) {
+    const suffix = roomDisplaySuffixFromLabel(building.id, label);
+    if (suffix != null) {
+      return `${ROOM_ADDRESS_PREFIX}/${suffix} (${code}/ห้อง${roomNo})`;
+    }
     return `${ROOM_ADDRESS_PREFIX} (${code}/ห้อง${roomNo})`;
   }
   return code ? `${label.trim()} (${code})` : label.trim();
