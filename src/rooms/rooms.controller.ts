@@ -216,6 +216,75 @@ export class RoomsController {
     return result;
   }
 
+  @Delete(':id/rentals/:rentalId/vehicles/:vehicleId/photos/:photoId')
+  async deleteVehiclePhoto(
+    @Param('id') roomId: string,
+    @Param('rentalId') rentalId: string,
+    @Param('vehicleId') vehicleId: string,
+    @Param('photoId') photoId: string,
+    @Req() req: Request,
+  ) {
+    const result = await this.rooms.deleteVehiclePhoto(
+      roomId,
+      rentalId,
+      vehicleId,
+      photoId,
+    );
+    await this.audit.record(req.user, {
+      action: 'VEHICLE_PHOTO_DELETE',
+      entityType: 'VehiclePhoto',
+      entityId: photoId,
+      summaryTh: 'ลบรูปยานพาหนะ',
+      meta: { roomId, rentalId, vehicleId },
+    });
+    return result;
+  }
+
+  @Post(':id/rentals/:rentalId/renter/documents')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  async addRenterDocuments(
+    @Param('id') roomId: string,
+    @Param('rentalId') rentalId: string,
+    @UploadedFiles() files: Express.Multer.File[],
+    @Req() req: Request,
+  ) {
+    const result = await this.rooms.addRenterDocuments(
+      roomId,
+      rentalId,
+      files ?? [],
+    );
+    await this.audit.record(req.user, {
+      action: 'RENTER_DOCUMENTS_ADD',
+      entityType: 'Rental',
+      entityId: rentalId,
+      summaryTh: 'อัปโหลดเอกสารผู้เช่า',
+      meta: { roomId },
+    });
+    return result;
+  }
+
+  @Delete(':id/rentals/:rentalId/renter/documents/:documentId')
+  async deleteRenterDocument(
+    @Param('id') roomId: string,
+    @Param('rentalId') rentalId: string,
+    @Param('documentId') documentId: string,
+    @Req() req: Request,
+  ) {
+    const result = await this.rooms.deleteRenterDocument(
+      roomId,
+      rentalId,
+      documentId,
+    );
+    await this.audit.record(req.user, {
+      action: 'RENTER_DOCUMENT_DELETE',
+      entityType: 'RenterDocument',
+      entityId: documentId,
+      summaryTh: 'ลบเอกสารผู้เช่า',
+      meta: { roomId, rentalId },
+    });
+    return result;
+  }
+
   @Delete(':id/rentals/:rentalId')
   async endRental(
     @Param('id') roomId: string,

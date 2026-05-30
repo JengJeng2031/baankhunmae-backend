@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { compareRoomLabels } from '../rooms/room-display';
 import { leaseExpectedEndAt } from './lease-end';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -76,8 +77,11 @@ export class ReportsService {
           },
         },
       },
-      orderBy: [{ buildingId: 'asc' }, { label: 'asc' }],
+      orderBy: { buildingId: 'asc' },
     });
+    rooms.sort((a, b) =>
+      compareRoomLabels(a.buildingId, a.label, b.label),
+    );
 
     return rooms.map((room) => ({
       id: room.id,

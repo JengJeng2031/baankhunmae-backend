@@ -15,6 +15,7 @@ type PrismaTransactionClient = Parameters<
   Parameters<PrismaClient['$transaction']>[0]
 >[0];
 import { PrismaService } from '../prisma/prisma.service';
+import { compareRoomLabels } from './room-display';
 import { UpdateRoomDto } from './dto/update-room.dto';
 import { CreateRentalDto } from './dto/createRental.dto';
 import { CreateRoomInventoryItemDto } from './dto/create-room-inventory-item.dto';
@@ -44,6 +45,9 @@ export type FloorPlanSectionDto = {
 
 /** สูงสุดผู้เข้าพักพร้อมกันต่อห้อง (ผู้เช่า = 1 Rental) */
 const MAX_ACTIVE_RENTALS_PER_ROOM = 2;
+
+const MAX_RENTER_DOCUMENTS = 10;
+const MAX_VEHICLE_PHOTOS = 10;
 
 const LEASE_TERM_MONTHS = [6, 12, 24] as const;
 
@@ -102,7 +106,7 @@ export class RoomsService {
   async getFloorPlan(): Promise<FloorPlanSectionDto[]> {
     const rooms = await this.prisma.room.findMany({
       include: { building: true },
-      orderBy: [{ buildingId: 'asc' }, { label: 'asc' }],
+      orderBy: { buildingId: 'asc' },
     });
     const byBuilding = new Map<
       string,
@@ -121,6 +125,12 @@ export class RoomsService {
         priceBaht: r.priceBaht,
       });
       byBuilding.set(r.buildingId, entry);
+    }
+    for (const entry of byBuilding.values()) {
+      const buildingId = entry.building.id;
+      entry.rooms.sort((a, b) =>
+        compareRoomLabels(buildingId, a.label, b.label),
+      );
     }
     return [...byBuilding.values()].sort((a, b) =>
       a.building.code.localeCompare(b.building.code),
@@ -565,9 +575,17 @@ export class RoomsService {
         id: vehicleId,
         rental: { id: rentalId, roomId, endedAt: null },
       },
+      include: { _count: { select: { photos: true } } },
     });
     if (!vehicle) {
       throw new NotFoundException('Vehicle not found');
+    }
+
+    const existing = vehicle._count.photos;
+    if (existing + files.length > MAX_VEHICLE_PHOTOS) {
+      throw new BadRequestException(
+        `อัปโหลดรูปรถได้สูงสุด ${MAX_VEHICLE_PHOTOS} รูปต่อคัน (มีอยู่ ${existing} รูป)`,
+      );
     }
 
     const stored = await this.saveUploads(
@@ -579,6 +597,83 @@ export class RoomsService {
     });
 
     return { ok: true, added: stored.length };
+  }
+
+  async deleteVehiclePhoto(
+    roomId: string,
+    rentalId: string,
+    vehicleId: string,
+    photoId: string,
+  ) {
+    const photo = await this.prisma.vehiclePhoto.findFirst({
+      where: {
+        id: photoId,
+        vehicleId,
+        vehicle: { rental: { id: rentalId, roomId, endedAt: null } },
+      },
+    });
+    if (!photo) {
+      throw new NotFoundException('Photo not found');
+    }
+    await this.prisma.vehiclePhoto.delete({ where: { id: photoId } });
+    await this.deleteStoredFile(photo.filePath);
+    return { ok: true };
+  }
+
+  async addRenterDocuments(
+    roomId: string,
+    rentalId: string,
+    files: Express.Multer.File[],
+  ) {
+    if (!files?.length) {
+      return { ok: true, added: 0 };
+    }
+
+    const rental = await this.prisma.rental.findFirst({
+      where: { id: rentalId, roomId, endedAt: null },
+      include: {
+        renter: { include: { _count: { select: { documents: true } } } },
+      },
+    });
+    if (!rental) {
+      throw new NotFoundException('Rental not found');
+    }
+
+    const existing = rental.renter._count.documents;
+    if (existing + files.length > MAX_RENTER_DOCUMENTS) {
+      throw new BadRequestException(
+        `แนบเอกสารได้สูงสุด ${MAX_RENTER_DOCUMENTS} รูป (มีอยู่ ${existing} รูป)`,
+      );
+    }
+
+    const stored = await this.saveUploads(
+      files,
+      path.join('uploads', 'renters', rental.renterId, 'documents'),
+    );
+    await this.prisma.renterDocument.createMany({
+      data: stored.map((filePath) => ({ renterId: rental.renterId, filePath })),
+    });
+
+    return { ok: true, added: stored.length };
+  }
+
+  async deleteRenterDocument(
+    roomId: string,
+    rentalId: string,
+    documentId: string,
+  ) {
+    const doc = await this.prisma.renterDocument.findFirst({
+      where: {
+        id: documentId,
+        renter: { rentals: { some: { id: rentalId, roomId, endedAt: null } } },
+      },
+    });
+    if (!doc) {
+      throw new NotFoundException('Document not found');
+    }
+    await this.prisma.renterDocument.delete({ where: { id: documentId } });
+    await this.deleteStoredFile(doc.filePath);
+    return { ok: true };
   }
 
   /** Same order as `items` after dropping rows with empty plates — use to attach uploads. */
@@ -873,6 +968,20 @@ export class RoomsService {
       ];
     }
     return [];
+  }
+
+  private resolveUploadAbs(filePath: string): string {
+    return path.isAbsolute(filePath)
+      ? filePath
+      : path.join(process.cwd(), filePath);
+  }
+
+  private async deleteStoredFile(filePath: string): Promise<void> {
+    try {
+      await fs.unlink(this.resolveUploadAbs(filePath));
+    } catch {
+      // ไฟล์อาจหายหลัง redeploy — ลบแถวในฐานข้อมูลแล้วถือว่าพอ
+    }
   }
 
   private async saveUploads(files: Express.Multer.File[], relativeDir: string) {

@@ -57,6 +57,20 @@ export function roomNumberInBuildingFromLabel(
   return legacyRoomNumberInBuilding(buildingId, trimmed);
 }
 
+/** เรียง label ตามเลขห้องในอาคาร (1…10) ไม่ใช่เรียงสตริง (1, 10, 2, …) */
+export function compareRoomLabels(
+  buildingId: string,
+  labelA: string,
+  labelB: string,
+): number {
+  const noA = roomNumberInBuildingFromLabel(buildingId, labelA);
+  const noB = roomNumberInBuildingFromLabel(buildingId, labelB);
+  if (noA != null && noB != null) return noA - noB;
+  if (noA != null) return -1;
+  if (noB != null) return 1;
+  return labelA.localeCompare(labelB, 'th');
+}
+
 export function formatRoomAddressDisplay(
   label: string,
   building: RoomBuildingRef,
