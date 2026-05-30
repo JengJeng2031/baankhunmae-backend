@@ -65,6 +65,16 @@
 #   DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO public;
 #   Then deploy again WITHOUT the failed migration row — use migrate resolve rolled-back
 #   if Prisma still reports a stuck failed migration.
+#
+# -----------------------------------------------------------------------------
+# รูป/ไฟล์แนบหายหลัง Redeploy (uploads/)
+# -----------------------------------------------------------------------------
+# ไฟล์เก็บในโฟลเดอร์ `uploads/` บนดิสก์ของ container (ไม่ใช่ใน Postgres, ไม่ commit ใน git).
+# ทุกครั้งที่ deploy ใหม่ container ถูกสร้างใหม่ → โฟลเดอร์ uploads ว่าง แต่ DB ยังมี path เดิม → รูปโหลดไม่ได้ (404).
+# แก้ถาวร (เลือกอย่างใดอย่างหนึ่ง):
+#   A) Railway Volume: Backend service → Settings → Volumes → Mount path `/app/uploads` (ขนาดพอใช้ เช่น 1–5 GB)
+#   B) Object storage (Railway Bucket / S3 / R2): อัปโหลดไป bucket แทน local disk (ต้องแก้โค้ด)
+# รูปที่อัปโหลดก่อนติด Volume อาจกู้คืนไม่ได้ — ต้องอัปโหลดใหม่
 
 [build]
 buildCommand = "npm ci && npx prisma generate && npm run build"

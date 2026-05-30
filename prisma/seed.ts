@@ -17,29 +17,29 @@ const SEED_ROOMS: {
   rentCycle: 'daily' | 'monthly';
   priceBaht: number;
 }[] = [
-  // อาคาร 1 (10 ห้อง): ห้อง 1-4 รายวัน, 5-10 รายเดือน
-  { buildingId: 'b1', floor: 1, label: '101', status: 'vacant', rentCycle: 'daily', priceBaht: 500 },
-  { buildingId: 'b1', floor: 1, label: '102', status: 'vacant', rentCycle: 'daily', priceBaht: 500 },
-  { buildingId: 'b1', floor: 1, label: '103', status: 'vacant', rentCycle: 'daily', priceBaht: 550 },
-  { buildingId: 'b1', floor: 1, label: '104', status: 'vacant', rentCycle: 'daily', priceBaht: 550 },
-  { buildingId: 'b1', floor: 1, label: '105', status: 'vacant', rentCycle: 'monthly', priceBaht: 3500 },
-  { buildingId: 'b1', floor: 1, label: '106', status: 'vacant', rentCycle: 'monthly', priceBaht: 4000 },
-  { buildingId: 'b1', floor: 1, label: '107', status: 'vacant', rentCycle: 'monthly', priceBaht: 4000 },
-  { buildingId: 'b1', floor: 1, label: '108', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
-  { buildingId: 'b1', floor: 1, label: '109', status: 'vacant', rentCycle: 'monthly', priceBaht: 4000 },
-  { buildingId: 'b1', floor: 1, label: '110', status: 'vacant', rentCycle: 'monthly', priceBaht: 3500 },
+  // อาคาร 1: เลขที่อยู่ 261 · ห้อง 1–10 (แสดง 261 (อาคาร1/ห้องn))
+  { buildingId: 'b1', floor: 1, label: '1', status: 'vacant', rentCycle: 'daily', priceBaht: 500 },
+  { buildingId: 'b1', floor: 1, label: '2', status: 'vacant', rentCycle: 'daily', priceBaht: 500 },
+  { buildingId: 'b1', floor: 1, label: '3', status: 'vacant', rentCycle: 'daily', priceBaht: 550 },
+  { buildingId: 'b1', floor: 1, label: '4', status: 'vacant', rentCycle: 'daily', priceBaht: 550 },
+  { buildingId: 'b1', floor: 1, label: '5', status: 'vacant', rentCycle: 'monthly', priceBaht: 3500 },
+  { buildingId: 'b1', floor: 1, label: '6', status: 'vacant', rentCycle: 'monthly', priceBaht: 4000 },
+  { buildingId: 'b1', floor: 1, label: '7', status: 'vacant', rentCycle: 'monthly', priceBaht: 4000 },
+  { buildingId: 'b1', floor: 1, label: '8', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
+  { buildingId: 'b1', floor: 1, label: '9', status: 'vacant', rentCycle: 'monthly', priceBaht: 4000 },
+  { buildingId: 'b1', floor: 1, label: '10', status: 'vacant', rentCycle: 'monthly', priceBaht: 3500 },
 
-  // อาคาร 2 (10 ห้อง): ห้อง 1-5 = 2500, ห้อง 6-10 = 3000 (รายเดือน)
-  { buildingId: 'b2', floor: 1, label: '201', status: 'vacant', rentCycle: 'monthly', priceBaht: 2500 },
-  { buildingId: 'b2', floor: 1, label: '202', status: 'vacant', rentCycle: 'monthly', priceBaht: 2500 },
-  { buildingId: 'b2', floor: 1, label: '203', status: 'vacant', rentCycle: 'monthly', priceBaht: 2500 },
-  { buildingId: 'b2', floor: 1, label: '204', status: 'vacant', rentCycle: 'monthly', priceBaht: 2500 },
-  { buildingId: 'b2', floor: 1, label: '205', status: 'vacant', rentCycle: 'monthly', priceBaht: 2500 },
-  { buildingId: 'b2', floor: 1, label: '206', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
-  { buildingId: 'b2', floor: 1, label: '207', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
-  { buildingId: 'b2', floor: 1, label: '208', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
-  { buildingId: 'b2', floor: 1, label: '209', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
-  { buildingId: 'b2', floor: 1, label: '210', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
+  // อาคาร 2: เลขที่อยู่ 261 · ห้อง 1–10
+  { buildingId: 'b2', floor: 1, label: '1', status: 'vacant', rentCycle: 'monthly', priceBaht: 2500 },
+  { buildingId: 'b2', floor: 1, label: '2', status: 'vacant', rentCycle: 'monthly', priceBaht: 2500 },
+  { buildingId: 'b2', floor: 1, label: '3', status: 'vacant', rentCycle: 'monthly', priceBaht: 2500 },
+  { buildingId: 'b2', floor: 1, label: '4', status: 'vacant', rentCycle: 'monthly', priceBaht: 2500 },
+  { buildingId: 'b2', floor: 1, label: '5', status: 'vacant', rentCycle: 'monthly', priceBaht: 2500 },
+  { buildingId: 'b2', floor: 1, label: '6', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
+  { buildingId: 'b2', floor: 1, label: '7', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
+  { buildingId: 'b2', floor: 1, label: '8', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
+  { buildingId: 'b2', floor: 1, label: '9', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
+  { buildingId: 'b2', floor: 1, label: '10', status: 'vacant', rentCycle: 'monthly', priceBaht: 3000 },
 ];
 
 async function main() {

@@ -266,6 +266,8 @@ export class RoomsService {
       room: {
         id: rental.room.id,
         label: rental.room.label,
+        buildingId: rental.room.building.id,
+        buildingCode: rental.room.building.code,
         buildingName: rental.room.building.name,
       },
       renter: {
