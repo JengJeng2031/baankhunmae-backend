@@ -118,6 +118,12 @@ export class UpdateRenterDto {
   @Matches(/^\d{5}$/)
   postalCode?: string;
 
+  /** วันที่เริ่มเข้าพัก (YYYY-MM-DD) — อัปเดตวันเริ่มสัญญาเช่า */
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  startedAt?: string;
+
   /**
    * เมื่อระบุ: แทนที่ยานพาหนะทั้งหมดของรายการเช่านี้ตามรายการ (ว่าง = ไม่มีรถที่บันทึก)
    * แต่ละคัน: ถ้ามี id ที่ตรงของ rental → อัปเดต ไม่เช่นนั้นสร้างใหม่

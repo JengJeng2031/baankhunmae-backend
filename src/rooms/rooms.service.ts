@@ -530,8 +530,12 @@ export class RoomsService {
 
     const hasRenterPatch = Object.keys(data).length > 0;
     const hasVehiclePatch = dto.vehicles !== undefined;
+    const hasStartedAtPatch = dto.startedAt !== undefined;
+    const startedAt = hasStartedAtPatch
+      ? parseRentalStartedAt(dto.startedAt)
+      : undefined;
 
-    if (!hasRenterPatch && !hasVehiclePatch) {
+    if (!hasRenterPatch && !hasVehiclePatch && !hasStartedAtPatch) {
       return { ok: true, renterId: rental.renterId };
     }
 
@@ -542,6 +546,12 @@ export class RoomsService {
         await tx.renter.update({
           where: { id: rental.renterId },
           data: data as Parameters<typeof this.prisma.renter.update>[0]['data'],
+        });
+      }
+      if (hasStartedAtPatch && startedAt) {
+        await tx.rental.update({
+          where: { id: rental.id },
+          data: { startedAt },
         });
       }
       if (hasVehiclePatch) {
@@ -557,6 +567,15 @@ export class RoomsService {
       ok: true,
       renterId: rental.renterId,
       ...(vehicleIdsInOrder !== undefined ? { vehicleIdsInOrder } : {}),
+      ...(hasStartedAtPatch && startedAt
+        ? {
+            startedAt: startedAt.toISOString(),
+            leaseExpectedEndAt: leaseExpectedEndAtIso(
+              startedAt,
+              rental.leaseTermMonths,
+            ),
+          }
+        : {}),
     };
   }
 
