@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -123,6 +124,13 @@ export class UpdateRenterDto {
   @IsString()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   startedAt?: string;
+
+  /** ระยะสัญญาเช่า (เดือน) — 6 / 12 / 24 */
+  @IsOptional()
+  @Transform(({ value }) => toInt(value))
+  @IsInt()
+  @IsIn([6, 12, 24])
+  leaseTermMonths?: number;
 
   /**
    * เมื่อระบุ: แทนที่ยานพาหนะทั้งหมดของรายการเช่านี้ตามรายการ (ว่าง = ไม่มีรถที่บันทึก)

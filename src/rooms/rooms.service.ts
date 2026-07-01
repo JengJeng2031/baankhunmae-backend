@@ -530,12 +530,25 @@ export class RoomsService {
 
     const hasRenterPatch = Object.keys(data).length > 0;
     const hasVehiclePatch = dto.vehicles !== undefined;
-    const hasStartedAtPatch = dto.startedAt !== undefined;
-    const startedAt = hasStartedAtPatch
-      ? parseRentalStartedAt(dto.startedAt)
-      : undefined;
 
-    if (!hasRenterPatch && !hasVehiclePatch && !hasStartedAtPatch) {
+    const rentalPatch: {
+      startedAt?: Date;
+      leaseTermMonths?: number;
+    } = {};
+    if (dto.startedAt !== undefined) {
+      rentalPatch.startedAt = parseRentalStartedAt(dto.startedAt);
+    }
+    if (dto.leaseTermMonths !== undefined) {
+      if (
+        !(LEASE_TERM_MONTHS as readonly number[]).includes(dto.leaseTermMonths)
+      ) {
+        throw new BadRequestException('ระยะสัญญาเช่าต้องเป็น 6, 12 หรือ 24 เดือน');
+      }
+      rentalPatch.leaseTermMonths = dto.leaseTermMonths;
+    }
+    const hasRentalPatch = Object.keys(rentalPatch).length > 0;
+
+    if (!hasRenterPatch && !hasVehiclePatch && !hasRentalPatch) {
       return { ok: true, renterId: rental.renterId };
     }
 
@@ -548,10 +561,10 @@ export class RoomsService {
           data: data as Parameters<typeof this.prisma.renter.update>[0]['data'],
         });
       }
-      if (hasStartedAtPatch && startedAt) {
+      if (hasRentalPatch) {
         await tx.rental.update({
           where: { id: rental.id },
-          data: { startedAt },
+          data: rentalPatch,
         });
       }
       if (hasVehiclePatch) {
@@ -563,16 +576,21 @@ export class RoomsService {
       }
     });
 
+    const effectiveStartedAt = rentalPatch.startedAt ?? rental.startedAt;
+    const effectiveLeaseTermMonths =
+      rentalPatch.leaseTermMonths ?? rental.leaseTermMonths;
+
     return {
       ok: true,
       renterId: rental.renterId,
       ...(vehicleIdsInOrder !== undefined ? { vehicleIdsInOrder } : {}),
-      ...(hasStartedAtPatch && startedAt
+      ...(hasRentalPatch
         ? {
-            startedAt: startedAt.toISOString(),
+            startedAt: effectiveStartedAt.toISOString(),
+            leaseTermMonths: effectiveLeaseTermMonths,
             leaseExpectedEndAt: leaseExpectedEndAtIso(
-              startedAt,
-              rental.leaseTermMonths,
+              effectiveStartedAt,
+              effectiveLeaseTermMonths,
             ),
           }
         : {}),
