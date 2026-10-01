@@ -1,7 +1,6 @@
 import {
   IsArray,
   IsEnum,
-  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -125,11 +124,12 @@ export class UpdateRenterDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   startedAt?: string;
 
-  /** ระยะสัญญาเช่า (เดือน) — 6 / 12 / 24 */
+  /** ระยะสัญญาเช่า (เดือน) — 1–120 */
   @IsOptional()
   @Transform(({ value }) => toInt(value))
   @IsInt()
-  @IsIn([6, 12, 24])
+  @Min(1)
+  @Max(120)
   leaseTermMonths?: number;
 
   /**

@@ -1,7 +1,6 @@
 import {
   Allow,
   IsEnum,
-  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -135,7 +134,8 @@ export class CreateRentalDto {
     return toInt(value);
   })
   @IsInt()
-  @IsIn([6, 12, 24])
+  @Min(1)
+  @Max(120)
   leaseTermMonths?: number;
 }
 

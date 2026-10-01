@@ -25,6 +25,12 @@ import {
   RentalVehicleUpsertDto,
   UpdateRenterDto,
 } from './dto/update-renter.dto';
+import {
+  assertLeaseTermMonths,
+  LEASE_TERM_MAX_MONTHS,
+  LEASE_TERM_MIN_MONTHS,
+  parseLeaseTermMonthsOptional,
+} from './lease-term';
 import * as path from 'path';
 import * as fs from 'fs/promises';
 
@@ -48,8 +54,6 @@ const MAX_ACTIVE_RENTALS_PER_ROOM = 2;
 
 const MAX_RENTER_DOCUMENTS = 10;
 const MAX_VEHICLE_PHOTOS = 10;
-
-const LEASE_TERM_MONTHS = [6, 12, 24] as const;
 
 function parseRentalStartedAt(raw?: string): Date {
   if (!raw?.trim()) return new Date();
@@ -539,12 +543,13 @@ export class RoomsService {
       rentalPatch.startedAt = parseRentalStartedAt(dto.startedAt);
     }
     if (dto.leaseTermMonths !== undefined) {
-      if (
-        !(LEASE_TERM_MONTHS as readonly number[]).includes(dto.leaseTermMonths)
-      ) {
-        throw new BadRequestException('ระยะสัญญาเช่าต้องเป็น 6, 12 หรือ 24 เดือน');
+      try {
+        rentalPatch.leaseTermMonths = assertLeaseTermMonths(dto.leaseTermMonths);
+      } catch {
+        throw new BadRequestException(
+          `ระยะสัญญาเช่าต้องเป็นจำนวนเต็ม ${LEASE_TERM_MIN_MONTHS}–${LEASE_TERM_MAX_MONTHS} เดือน`,
+        );
       }
-      rentalPatch.leaseTermMonths = dto.leaseTermMonths;
     }
     const hasRentalPatch = Object.keys(rentalPatch).length > 0;
 
@@ -895,11 +900,16 @@ export class RoomsService {
     });
 
     const startedAt = parseRentalStartedAt(dto.startedAt);
-    const leaseTermMonths =
-      dto.leaseTermMonths !== undefined &&
-      (LEASE_TERM_MONTHS as readonly number[]).includes(dto.leaseTermMonths)
-        ? dto.leaseTermMonths
-        : 12;
+    let leaseTermMonths = 12;
+    if (dto.leaseTermMonths !== undefined) {
+      try {
+        leaseTermMonths = parseLeaseTermMonthsOptional(dto.leaseTermMonths);
+      } catch {
+        throw new BadRequestException(
+          `ระยะสัญญาเช่าต้องเป็นจำนวนเต็ม ${LEASE_TERM_MIN_MONTHS}–${LEASE_TERM_MAX_MONTHS} เดือน`,
+        );
+      }
+    }
 
     const rental = await this.prisma.rental.create({
       data: {
